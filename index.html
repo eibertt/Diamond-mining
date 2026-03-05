@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diamantes Cash - Viral</title>
+    <style>
+        :root { --primary: #00d2ff; --bg: #1a1a2e; --panel: #16213e; --accent: #00ff7f; }
+        body { background-color: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; text-align: center; margin: 0; }
+        
+        .nav { display: flex; justify-content: space-around; background: var(--panel); padding: 12px 0; border-bottom: 2px solid #0f3460; position: sticky; top: 0; z-index: 100; font-size: 12px; }
+        .nav button { background: none; border: none; color: white; font-weight: bold; cursor: pointer; opacity: 0.6; }
+        .nav button.active { color: var(--primary); opacity: 1; border-bottom: 2px solid var(--primary); }
+
+        .view { display: none; padding: 20px; animation: fadeIn 0.3s; }
+        .view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Grid de Juego */
+        .grid { display: grid; grid-template-columns: repeat(8, 40px); gap: 5px; justify-content: center; margin: 20px auto; }
+        .grid div { width: 40px; height: 40px; border-radius: 8px; cursor: pointer; }
+        .red { background: #e94560; } .blue { background: #0f3460; } .green { background: #00ff7f; } .yellow { background: #fdbb2d; }
+
+        /* Tarjetas y Botones */
+        .card { background: var(--panel); padding: 20px; border-radius: 15px; border: 1px solid var(--primary); margin: 20px auto; max-width: 320px; }
+        .balance { font-size: 28px; color: var(--primary); margin: 10px 0; font-weight: bold; }
+        .ref-box { background: #0f3460; padding: 10px; border-radius: 5px; font-size: 12px; word-break: break-all; margin: 10px 0; border: 1px dashed var(--primary); }
+        .btn-main { background: var(--primary); color: #1a1a2e; padding: 12px; border: none; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 10px; }
+        .btn-ref { background: var(--accent); color: #1a1a2e; }
+
+        input, select { width: 90%; padding: 10px; margin: 10px 0; border-radius: 5px; background: #0f3460; color: white; border: 1px solid var(--primary); }
+        .ad-box { margin: 20px auto; min-height: 50px; background: #000; border: 1px solid #333; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <nav class="nav">
+        <button id="nav-game" class="active" onclick="showView('game')">🎮 <br><span class="txt-game">JUEGO</span></button>
+        <button id="nav-wallet" onclick="showView('wallet')">💰 <br><span class="txt-wallet">WALLET</span></button>
+        <button id="nav-ref" onclick="showView('ref')">👥 <br><span class="txt-ref">INVITAR</span></button>
+        <button id="nav-config" onclick="showView('config')">⚙️ <br><span class="txt-config">AJUSTES</span></button>
+    </nav>
+
+    <div id="view-game" class="view active">
+        <h2 class="txt-game">Minando Diamantes</h2>
+        <div id="score-board"><span class="txt-bal">Saldo</span>: <span id="score">0</span> D-Coins</div>
+        <div class="grid" id="game-grid"></div>
+        <div class="ad-box"><a href="https://omg10.com/4/10663699" target="_blank" style="color:var(--primary); text-decoration:none; font-size:12px;">AD: Clic para Bonus Extra</a></div>
+    </div>
+
+    <div id="view-wallet" class="view">
+        <h2 class="txt-wallet">Billetera</h2>
+        <div class="card">
+            <p class="txt-avail">Disponible</p>
+            <div class="balance" id="wallet-balance">0.00 USDT</div>
+        </div>
+        <input type="text" placeholder="Dirección USDT (TON/BEP20)">
+        <button class="btn-main" onclick="solicitarRetiro()">RETIRAR AHORA</button>
+    </div>
+
+    <div id="view-ref" class="view">
+        <h2 class="txt-ref">Sistema de Referidos</h2>
+        <div class="card">
+            <p>Gana <b>500 D-Coins</b> por cada amigo que se una al canal.</p>
+            <div class="ref-box" id="ref-link">https://t.me/eiber0822?start=user123</div>
+            <button class="btn-main btn-ref" onclick="copyRef()">COPIAR ENLACE</button>
+        </div>
+        <div class="card" style="border-color: var(--accent);">
+            <p>Referidos activos: <b id="ref-count">0</b></p>
+            <p>Ganancia por referidos: <b id="ref-earn">0</b> D-Coins</p>
+        </div>
+    </div>
+
+    <div id="view-config" class="view">
+        <h2 class="txt-config">Configuración</h2>
+        <div class="card">
+            <label class="txt-lang">Idioma:</label>
+            <select id="lang-select" onchange="changeLang()">
+                <option value="es">Español</option>
+                <option value="en">English</option>
+            </select>
+            <label class="txt-vol" style="display:block; margin-top:15px;">Volumen:</label>
+            <input type="range" min="0" max="100" value="50" id="vol-slider" onchange="saveConfig()">
+        </div>
+        <button class="btn-main" style="background:#e94560; color:white;" onclick="resetData()">RESET DATA</button>
+    </div>
+
+    <script>
+        let score = parseInt(localStorage.getItem('dc_score')) || 0;
+        let lang = localStorage.getItem('dc_lang') || 'es';
+        let refs = parseInt(localStorage.getItem('dc_refs')) || 0;
+        
+        const texts = {
+            es: { game: "JUEGO", wallet: "WALLET", ref: "INVITAR", config: "AJUSTES", bal: "Saldo", avail: "Disponible", lang: "Idioma:", vol: "Volumen:" },
+            en: { game: "GAME", wallet: "WALLET", ref: "REFER", config: "SETTINGS", bal: "Balance", avail: "Available", lang: "Language:", vol: "Volume:" }
+        };
+
+        function showView(view) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+            document.getElementById('view-' + view).classList.add('active');
+            document.getElementById('nav-' + view).classList.add('active');
+            if(view === 'wallet') updateWallet();
+            if(view === 'ref') updateRefUI();
+        }
+
+        function createBoard() {
+            const grid = document.getElementById('game-grid');
+            for (let i = 0; i < 64; i++) {
+                const div = document.createElement('div');
+                div.classList.add(['red','blue','green','yellow'][Math.floor(Math.random()*4)]);
+                div.onclick = () => { score += 10; document.getElementById('score').innerText = score; localStorage.setItem('dc_score', score); };
+                grid.appendChild(div);
+            }
+        }
+
+        function updateWallet() {
+            document.getElementById('wallet-balance').innerText = (score / 10000).toFixed(2) + " USDT";
+        }
+
+        function updateRefUI() {
+            const userId = Math.floor(Math.random() * 999999); // Simulación de ID
+            document.getElementById('ref-link').innerText = "https://t.me/eiber0822?start=uid" + userId;
+            document.getElementById('ref-count').innerText = refs;
+            document.getElementById('ref-earn').innerText = refs * 500;
+        }
+
+        function copyRef() {
+            const link = document.getElementById('ref-link').innerText;
+            navigator.clipboard.writeText(link);
+            alert("¡Enlace copiado! Compártelo en grupos.");
+        }
+
+        function changeLang() {
+            lang = document.getElementById('lang-select').value;
+            localStorage.setItem('dc_lang', lang);
+            const t = texts[lang];
+            document.querySelectorAll('.txt-game').forEach(el => el.innerText = t.game);
+            document.querySelectorAll('.txt-wallet').forEach(el => el.innerText = t.wallet);
+            document.querySelectorAll('.txt-ref').forEach(el => el.innerText = t.ref);
+            document.querySelectorAll('.txt-config').forEach(el => el.innerText = t.config);
+            document.querySelector('.txt-bal').innerText = t.bal;
+            document.querySelector('.txt-avail').innerText = t.avail;
+        }
+
+        function solicitarRetiro() {
+            window.open("https://omg10.com/4/10663699", "_blank");
+            alert(lang === 'es' ? "Saldo insuficiente (Mínimo 10,000)" : "Low balance (Min 10,000)");
+        }
+
+        function resetData() { if(confirm("¿Borrar todo?")) { localStorage.clear(); location.reload(); } }
+
+        window.onload = () => {
+            document.getElementById('score').innerText = score;
+            document.getElementById('lang-select').value = lang;
+            changeLang();
+            createBoard();
+        };
+    </script>
+</body>
+</html>
